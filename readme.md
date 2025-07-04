@@ -1,5 +1,6 @@
 # Majadas de Tiétar - Geophysical surveys
-
+Projected Coordinate System = WGS84 UTM 31 N 
+ 
 ## Scientific objectives
 
 - Understand soil composition/heterogenety in the dehesa
@@ -22,6 +23,7 @@
 ### What can I find in this repo?
 
 - Log and Raw data of EM surveys
+  - surveys_EM.csv contains all the name/location/date of the EM surveys
 - Code to process the data (based on Emagpy)
 
 
