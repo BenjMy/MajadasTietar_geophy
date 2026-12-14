@@ -1,14 +1,14 @@
-Datetime;prepro;Plot;Scale;Device;Filename;Coil config;Coil Height;Calib Height; Project; Comment
-01-07-2025;False; CT;Medium;CMD Mini-Explorer 6L;01MAJ;High;0;0; Secca;
-01-07-2025;False; CT;Medium;CMD Mini-Explorer 6L;MAJ3;High;0;0; Secca;
-02-07-2025;False; CT/NT;Large;CMD Mini-Explorer 6L;MAJSM1;High;0;0; MULTIWATER;
-02-07-2025;False; CT/NT;Large;CMD Mini-Explorer 6L;MAJSM2;High;0;0; MULTIWATER;
-02-07-2025;True; CT/NT;Large;CMD Mini-Explorer 6L;MAJ_SM_merged;High;0;0; MULTIWATER; Merging MAJSM1 and MAJSM2
-02-07-2025;False; CT;Fine;CMD Mini-Explorer 6L;MAJ3TREE;High;0;0; RyC;
-02-07-2025;False; CT;Fine;CMD Mini-Explorer 6L;MAJTREEL;Low;0;0; RyC;
-03-07-2025;False; CT;Fine;CMD Mini-Explorer 6L;05MAJCTE;High;0;0; Secca;
-03-07-2025;False; CT;Fine;CMD Mini-Explorer 6L;06MAJCTE;High;0;0; Secca;
-03-07-2025;False; CT;Fine;CMD Mini-Explorer 6L;SINEA1;High;0;0; Sinnika;
-03-07-2025;False; CT;Fine;CMD Mini-Explorer 6L;SINEA2;Low;0;0; Sinnika;
-03-07-2025;True; CT;Fine;CMD Mini-Explorer 6L;MAJ_Secca_merged;Low;0;0; Secca; Merge all Secca surveys
-03-07-2025;True; CT;None;CMD Mini-Explorer 6L;merged_tmp;None;0;0; None; TMP TEST MERGE
+Datetime;prepro;Plot;Scale;Device;Filename;Coil config;Coil Height;Calib Height;Project;Comment
+01-07-2025;False;CT;Medium;CMD Mini-Explorer 6L;01MAJ;High;0;0;Secca;
+01-07-2025;False;CT;Medium;CMD Mini-Explorer 6L;MAJ3;High;0;0;Secca;
+02-07-2025;False;CT/NT;Large;CMD Mini-Explorer 6L;MAJSM1;High;0;0;MULTIWATER;
+02-07-2025;False;CT/NT;Large;CMD Mini-Explorer 6L;MAJSM2;High;0;0;MULTIWATER;
+02-07-2025;True;CT/NT;Large;CMD Mini-Explorer 6L;MAJ_SM_merged;High;0;0;MULTIWATER; Merging MAJSM1 and MAJSM2
+02-07-2025;False;CT;Fine;CMD Mini-Explorer 6L;MAJ3TREE;High;0;0;RyC;
+02-07-2025;False;CT;Fine;CMD Mini-Explorer 6L;MAJTREEL;Low;0;0;RyC;
+03-07-2025;False;CT;Fine;CMD Mini-Explorer 6L;05MAJCTE;High;0;0;Secca;
+03-07-2025;False;CT;Fine;CMD Mini-Explorer 6L;06MAJCTE;High;0;0;Secca;
+03-07-2025;False;CT;Fine;CMD Mini-Explorer 6L;SINEA1;High;0;0;Sinnika;
+03-07-2025;False;CT;Fine;CMD Mini-Explorer 6L;SINEA2;Low;0;0;Sinnika;
+03-07-2025;True;CT;Fine;CMD Mini-Explorer 6L;MAJ_Secca_merged;Low;0;0;Secca; Merge all Secca surveys
+03-07-2025;True;CT;None;CMD Mini-Explorer 6L;merged_tmp;None;0;0;None; TMP TEST MERGE

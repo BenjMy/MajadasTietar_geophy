@@ -20,17 +20,27 @@ import seaborn as sns
 import rioxarray as rxr
 from rasterio.enums import Resampling
 import matplotlib.pyplot as plt
-
+from geoutils import uGridOp
+ 
 #%%
 plt.close('all')
 rootPath = Path('.')
-figPath = rootPath/ 'figures'
-preproDir = rootPath / 'prepro'
 rawDir = rootPath / 'raw/EM6L/'
 targetProjection='EPSG:32629'
-project = 'MULTIWATER' # Secca MULTIWATER Sinnika
-EM_prepro_file_Majadas = 'MAJ_SM_merged' # MAJ_SM_merged MAJSM1 MAJ_Secca_merged
+project = 'Secca' # Secca MULTIWATER Sinnika_Hi Sinnika_Low
+EM_prepro_file_Majadas = 'MAJ_Secca_merged' # MAJ_SM_merged MAJSM1 MAJ_Secca_merged SINEA1 SINEA2
 col2plot = ['HCP0.20', 'HCP0.33', 'HCP0.50', 'HCP0.72', 'HCP1.03', 'HCP1.50']
+
+# Define all needed directories
+dirs = [
+    rootPath / 'figures' / project,
+    rootPath / 'inverted' / project,
+    rootPath / 'prepro' / project,
+]
+for d in dirs:
+    d.mkdir(parents=True, exist_ok=True)
+figPath, invertedDir, preproDir = dirs
+
 
 #%%
 
@@ -47,7 +57,7 @@ if project == 'Secca':
     gdf_Majadas_selec = gpd.read_file(rootPath/'shapefiles/secca2.shp')
 elif project == 'MULTIWATER':
     gdf_Majadas_selec = gpd.read_file(rootPath/'shapefiles/multiwater.shp')
-elif project == 'Sinnika':
+elif 'Sinnika' in project:
     gdf_Majadas_selec = gpd.read_file(rootPath/'shapefiles/secca2.shp')
 
     # gdf_Majadas_selec = gdf_Majadas.loc[2]
@@ -75,6 +85,17 @@ if "band" in dem.dims and dem.sizes["band"] == 1:
     dem = dem.squeeze("band", drop=True)
 
 dem = dem.rio.reproject(targetProjection)
+
+dem.min()
+dem.max()
+
+dem_masked = dem.where(dem <= 300)
+
+dem.min()
+dem_masked.rio.to_raster(rootPath/'shapefiles/dem_masked_300m.tif')
+
+
+    
 # Optional: check the CRS, resolution, and extent
 # print(dem.rio.crs)
 # print(dem.rio.resolution())
@@ -91,7 +112,7 @@ dem_clipped = dem.rio.clip(gdf_Majadas_selec.geometry,
 selec_survey = logEM_Majadas[logEM_Majadas['Filename'] == EM_prepro_file_Majadas]
 CLH = selec_survey['Calib Height']
 MODE = selec_survey['Coil config']  
-filename = selec_survey['Filename'].values[0]
+filename = EM_prepro_file_Majadas
 
 #%%
 k = Problem() # this create the main object
@@ -100,25 +121,49 @@ k.importGF(
             device='CMD Mini-Explorer 6L',
             hx=CLH, 
             # calib=selec_survey['Calib Height'].values[0], 
-            calib='Yes', 
+            calib='F-0m',
             # targetProjection='EPSG:32630'
            )
 
+# k.convertFromCoord(
+#                     targetProjection=gdf_Majadas_selec.crs
+#                     )
 k.convertFromCoord(
-                    targetProjection=targetProjection
+                    targetProjection='EPSG:32629'
                     )
+
 k.surveys[0].df.columns
-
-
-k.rollingMean(window=10)
+k.rollingMean(window=4)
 # k.surveys[0].df['x'] = k.surveys[0].df['longitude']
 # k.surveys[0].df['y'] = k.surveys[0].df['latitude']
 
 # k.filterRepeated()
-k.filterRange(0,50)
-# k.filterPercentile(qmin=15, qmax=85)
+# k.filterRange(0,50)
+k.filterPercentile(qmin=1, qmax=99)
 # k.filterBearing(30,35)
 
+# k.show()
+# k.crossOverPointsDrift()
+fig, ax = plt.subplots()
+k.showMap(
+    coil=col2plot[0],
+    contour=False,
+    pts=True,
+    ax=ax,
+)
+
+k.driftCorrection(radius=2,apply=True)
+
+fig, ax = plt.subplots()
+k.showMap(
+    coil=col2plot[0],
+    contour=False,
+    pts=True,
+    ax=ax,
+)
+k.crossOverPointsError()
+
+k.surveys[0].df.to_csv(f'{preproDir}/corDrift_{filename}.DAT',sep='\t', index=False)
 
 #%%
 
@@ -170,9 +215,9 @@ fig.savefig(f'{rootPath}/figures/{project}_EM_ECa_map.png', dpi=300)
 #%%
 coil = col2plot[4]
 fig, ax = plt.subplots()
-da = MajUtils.rasterize_df(df, value_col=coil,
-                           resolution=30, 
-                           method='linear', 
+da = uGridOp.rasterize_df(df, value_col=coil,
+                           resolution=1, 
+                           method='nearest', 
                            crs=targetProjection
                            )
 # da.rio.to_raster("HCP0_20_10m.tif")  # save as GeoTIFF
@@ -184,7 +229,8 @@ gdf_Majadas_selec.plot(ax=ax,
 
 #%%
 
-resolutions = [10, 30, 100]
+# resolutions = [1, 10, 30, 100]
+resolutions = [1, 10, 30]
 selected_cols = [col2plot[i] for i in [1, 3, 5]]
 
 for i, col in enumerate(selected_cols):
@@ -195,10 +241,17 @@ for i, col in enumerate(selected_cols):
     plots = []
     for j, res in enumerate(resolutions):
         ax = axes[j]
+        da = uGridOp.rasterize_df(df, value_col=coil,
+                                   resolution=res, 
+                                   method='nearest', 
+                                   crs=targetProjection
+                                   )
 
-        da = MajUtils.bin_points_to_grid(df, col=col, 
-                                         resolution=res,
-                                         crs=targetProjection)
+        da.rio.to_raster(rootPath/f'figures/{project}/{project}_EM_ECa_map_res{res}_col{col}.tif')
+
+        # da = uGridOp.bin_points_to_ds_grid(df, col=col, 
+        #                                  resolution=res,
+        #                                  crs=targetProjection)
 
         # Plot with colorbar suppressed
         im = da.plot(ax=ax, cmap='viridis', add_colorbar=False)
@@ -219,66 +272,67 @@ for i, col in enumerate(selected_cols):
     plt.show()
     plt.close(fig)
 
+
 #%%
 
-dem_coarse = dem_clipped.rio.reproject(
-    dem_clipped.rio.crs,
-    resolution=da.rio.resolution(),
-    resampling=Resampling.average
-)
+# dem_coarse = dem_clipped.rio.reproject(
+#     dem_clipped.rio.crs,
+#     resolution=da.rio.resolution(),
+#     resampling=Resampling.average
+# )
 
 
-fig, axes = plt.subplots(1, 3, figsize=(12, 8))
-axes = axes.flatten()
+# fig, axes = plt.subplots(1, 3, figsize=(12, 8))
+# axes = axes.flatten()
 
-for i, col in enumerate(selected_cols):
-    ax = axes[i]
+# for i, col in enumerate(selected_cols):
+#     ax = axes[i]
 
-    # Bin points into raster matching DEM
-    da = MajUtils.bin_points_to_grid(df, col=col, 
-                                     resolution=dem_coarse.rio.resolution()[0],
-                                     crs=targetProjection
-                                     )   
-    # Clip DEM and reproject to match da
-    dem_clipped_match = dem_clipped.rio.clip_box(*da.rio.bounds())
-    dem_resampled = dem_clipped_match.rio.reproject_match(da)
+#     # Bin points into raster matching DEM
+#     da = MajUtils.bin_points_to_grid(df, col=col, 
+#                                      resolution=dem_coarse.rio.resolution()[0],
+#                                      crs=targetProjection
+#                                      )   
+#     # Clip DEM and reproject to match da
+#     dem_clipped_match = dem_clipped.rio.clip_box(*da.rio.bounds())
+#     dem_resampled = dem_clipped_match.rio.reproject_match(da)
 
-    # Drop NaNs and flatten for 1:1 comparison
-    valid_mask = (~np.isnan(da.values)) & (~np.isnan(dem_resampled.values))
-    x = dem_resampled.values[valid_mask].flatten()
-    y = da.values[valid_mask].flatten()
+#     # Drop NaNs and flatten for 1:1 comparison
+#     valid_mask = (~np.isnan(da.values)) & (~np.isnan(dem_resampled.values))
+#     x = dem_resampled.values[valid_mask].flatten()
+#     y = da.values[valid_mask].flatten()
 
-    # 1:1 Scatter plot
-    ax.scatter(x, y, s=2, color='k')
+#     # 1:1 Scatter plot
+#     ax.scatter(x, y, s=2, color='k')
     
-    # 1:1 red line
-    min_val = min(x.min(), y.min())
-    max_val = max(x.max(), y.max())
-    # ax.plot([min_val, max_val], [min_val, max_val], 'r--', label='1:1 line')
+#     # 1:1 red line
+#     min_val = min(x.min(), y.min())
+#     max_val = max(x.max(), y.max())
+#     # ax.plot([min_val, max_val], [min_val, max_val], 'r--', label='1:1 line')
 
-    # R² and regression
-    # Fit linear regression (numpy)
-    coeffs = np.polyfit(x, y, 1)
-    y_pred = np.polyval(coeffs, x)
+#     # R² and regression
+#     # Fit linear regression (numpy)
+#     coeffs = np.polyfit(x, y, 1)
+#     y_pred = np.polyval(coeffs, x)
 
-    # R² calculation
-    ss_res = np.sum((y - y_pred) ** 2)
-    ss_tot = np.sum((y - np.mean(y)) ** 2)
-    r2 = 1 - ss_res / ss_tot
+#     # R² calculation
+#     ss_res = np.sum((y - y_pred) ** 2)
+#     ss_tot = np.sum((y - np.mean(y)) ** 2)
+#     r2 = 1 - ss_res / ss_tot
 
-    ax.text(0.05, 0.95, f'$R^2$ (fit): {r2:.2f}', transform=ax.transAxes, fontsize=9, verticalalignment='top')
+#     ax.text(0.05, 0.95, f'$R^2$ (fit): {r2:.2f}', transform=ax.transAxes, fontsize=9, verticalalignment='top')
 
-    ax.set_title(col)
-    ax.set_xlabel('DEM (m)')
-    ax.set_ylabel('Conductivity (mS/m)')
-    # ax.set_aspect('equal')
+#     ax.set_title(col)
+#     ax.set_xlabel('DEM (m)')
+#     ax.set_ylabel('Conductivity (mS/m)')
+#     # ax.set_aspect('equal')
 
-plt.tight_layout()
-plt.suptitle("1:1 Plots of DEM vs Conductivity", fontsize=14, y=1.02)
-plt.show()
+# plt.tight_layout()
+# plt.suptitle("1:1 Plots of DEM vs Conductivity", fontsize=14, y=1.02)
+# plt.show()
 
 
-fig.savefig(rootPath / f'figures/{project}_EM_ECa_DEM_11.png', dpi=300)
+# fig.savefig(rootPath / f'figures/{project}_EM_ECa_DEM_11.png', dpi=300)
 
 
 

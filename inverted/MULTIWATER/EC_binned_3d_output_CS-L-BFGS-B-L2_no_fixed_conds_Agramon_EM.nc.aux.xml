@@ -1,0 +1,140 @@
+<PAMDataset>
+  <Subdataset name="EC_binned3d">
+    <PAMDataset>
+      <Metadata>
+        <MDI key="EC_binned3d#description">3D binned field from `EC`</MDI>
+        <MDI key="EC_binned3d#units">unknown</MDI>
+        <MDI key="EC_binned3d#_FillValue">nan</MDI>
+        <MDI key="NETCDF_DIM_EXTRA">{y}</MDI>
+        <MDI key="NETCDF_DIM_y_DEF">{14,6}</MDI>
+        <MDI key="NETCDF_DIM_y_VALUES">{4426081.48719492,4426111.48719492,4426141.48719492,4426171.48719492,4426201.48719492,4426231.48719492,4426261.48719492,4426291.48719492,4426321.48719492,4426351.48719492,4426381.48719492,4426411.48719492,4426441.48719492,4426471.48719492}</MDI>
+        <MDI key="x#_FillValue">nan</MDI>
+        <MDI key="y#_FillValue">nan</MDI>
+        <MDI key="z#_FillValue">nan</MDI>
+      </Metadata>
+      <PAMRasterBand band="1">
+        <Histograms>
+          <HistItem>
+            <HistMin>2.0354648264131</HistMin>
+            <HistMax>44.17551491219581</HistMax>
+            <BucketCount>40</BucketCount>
+            <IncludeOutOfRange>0</IncludeOutOfRange>
+            <Approximate>0</Approximate>
+            <HistCounts>2|3|1|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|1|0|0|1|1|1|0|1|0|1</HistCounts>
+          </HistItem>
+        </Histograms>
+        <Metadata>
+          <MDI key="STATISTICS_MINIMUM">2.5493678762397</MDI>
+          <MDI key="STATISTICS_MAXIMUM">43.661611862369</MDI>
+          <MDI key="STATISTICS_MEAN">21.244709545748</MDI>
+          <MDI key="STATISTICS_STDDEV">17.978678946701</MDI>
+        </Metadata>
+      </PAMRasterBand>
+      <PAMRasterBand band="2">
+        <Histograms>
+          <HistItem>
+            <HistMin>2.12163120560509</HistMin>
+            <HistMax>45.97388846440709</HistMax>
+            <BucketCount>40</BucketCount>
+            <IncludeOutOfRange>0</IncludeOutOfRange>
+            <Approximate>0</Approximate>
+            <HistCounts>4|5|1|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|2|1|0|3|1|1|1|0|0|0|1</HistCounts>
+          </HistItem>
+        </Histograms>
+        <Metadata>
+          <MDI key="STATISTICS_MINIMUM">2.6564148307124</MDI>
+          <MDI key="STATISTICS_MAXIMUM">45.4391048393</MDI>
+          <MDI key="STATISTICS_MEAN">20.874153857541</MDI>
+          <MDI key="STATISTICS_STDDEV">17.53607355554</MDI>
+        </Metadata>
+      </PAMRasterBand>
+      <PAMRasterBand band="3">
+        <Histograms>
+          <HistItem>
+            <HistMin>1.771403542465945</HistMin>
+            <HistMax>54.99629419139146</HistMax>
+            <BucketCount>40</BucketCount>
+            <IncludeOutOfRange>0</IncludeOutOfRange>
+            <Approximate>0</Approximate>
+            <HistCounts>4|11|2|1|0|1|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|1|0|1|3|2|3|4|2|1|0|0|0|0|0|1|0|1</HistCounts>
+          </HistItem>
+        </Histograms>
+        <Metadata>
+          <MDI key="STATISTICS_MINIMUM">2.4204875747699</MDI>
+          <MDI key="STATISTICS_MAXIMUM">54.347210159087</MDI>
+          <MDI key="STATISTICS_MEAN">22.3717887532</MDI>
+          <MDI key="STATISTICS_STDDEV">18.675897896458</MDI>
+        </Metadata>
+      </PAMRasterBand>
+    </PAMDataset>
+  </Subdataset>
+  <Subdataset name="alpha_mask">
+    <PAMDataset>
+      <Metadata>
+        <MDI key="alpha_mask#description">2D surface sampling density normalized to [0, 1], repeated in depth</MDI>
+        <MDI key="alpha_mask#units">1 (unitless)</MDI>
+        <MDI key="alpha_mask#_FillValue">nan</MDI>
+        <MDI key="NETCDF_DIM_EXTRA">{y}</MDI>
+        <MDI key="NETCDF_DIM_y_DEF">{14,6}</MDI>
+        <MDI key="NETCDF_DIM_y_VALUES">{4426081.48719492,4426111.48719492,4426141.48719492,4426171.48719492,4426201.48719492,4426231.48719492,4426261.48719492,4426291.48719492,4426321.48719492,4426351.48719492,4426381.48719492,4426411.48719492,4426441.48719492,4426471.48719492}</MDI>
+        <MDI key="x#_FillValue">nan</MDI>
+        <MDI key="y#_FillValue">nan</MDI>
+        <MDI key="z#_FillValue">nan</MDI>
+      </Metadata>
+      <PAMRasterBand band="1">
+        <Histograms>
+          <HistItem>
+            <HistMin>-0.01174836410235668</HistMin>
+            <HistMax>0.9516174922908914</HistMax>
+            <BucketCount>40</BucketCount>
+            <IncludeOutOfRange>0</IncludeOutOfRange>
+            <Approximate>0</Approximate>
+            <HistCounts>18|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|2|0|0|2|4|6|6|2</HistCounts>
+          </HistItem>
+        </Histograms>
+        <Metadata>
+          <MDI key="STATISTICS_MINIMUM">0</MDI>
+          <MDI key="STATISTICS_MAXIMUM">0.93986912818853</MDI>
+          <MDI key="STATISTICS_MEAN">0.48722298144508</MDI>
+          <MDI key="STATISTICS_STDDEV">0.44195385862902</MDI>
+        </Metadata>
+      </PAMRasterBand>
+      <PAMRasterBand band="2">
+        <Histograms>
+          <HistItem>
+            <HistMin>-0.01216409971487135</HistMin>
+            <HistMax>0.9852920769045791</HistMax>
+            <BucketCount>40</BucketCount>
+            <IncludeOutOfRange>0</IncludeOutOfRange>
+            <Approximate>0</Approximate>
+            <HistCounts>2|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|2|2|2|2|2|6|2|2|14|4</HistCounts>
+          </HistItem>
+        </Histograms>
+        <Metadata>
+          <MDI key="STATISTICS_MINIMUM">0</MDI>
+          <MDI key="STATISTICS_MAXIMUM">0.97312797718971</MDI>
+          <MDI key="STATISTICS_MEAN">0.85031903642124</MDI>
+          <MDI key="STATISTICS_STDDEV">0.2055260179165</MDI>
+        </Metadata>
+      </PAMRasterBand>
+      <PAMRasterBand band="3">
+        <Histograms>
+          <HistItem>
+            <HistMin>0.8564436012641633</HistMin>
+            <HistMax>0.9916187501110505</HistMax>
+            <BucketCount>40</BucketCount>
+            <IncludeOutOfRange>0</IncludeOutOfRange>
+            <Approximate>0</Approximate>
+            <HistCounts>2|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|2|0|2|0|2|6|4|2|0|0|0|0|8|2|0|0|2|2|0|2|4</HistCounts>
+          </HistItem>
+        </Histograms>
+        <Metadata>
+          <MDI key="STATISTICS_MINIMUM">0.85809207868913</MDI>
+          <MDI key="STATISTICS_MAXIMUM">0.98997027268609</MDI>
+          <MDI key="STATISTICS_MEAN">0.95184928384174</MDI>
+          <MDI key="STATISTICS_STDDEV">0.029245246226986</MDI>
+        </Metadata>
+      </PAMRasterBand>
+    </PAMDataset>
+  </Subdataset>
+</PAMDataset>

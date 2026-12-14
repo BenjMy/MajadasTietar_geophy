@@ -1,5 +1,5 @@
 # Majadas de Tiétar - Geophysical surveys
-Projected Coordinate System = WGS84 UTM 31 N 
+Projected Coordinate System = WGS84 UTM 29N 
  
 ## Scientific objectives
 
