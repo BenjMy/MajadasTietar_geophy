@@ -86,6 +86,63 @@ def load_points(csv_path, x="X_ETRS89", y="Y_ETRS89", src_crs="EPSG:25830",
     return np.c_[px, py], df
 
 
+def load_em_points(nc_path, site, csv_path=None):
+    """Unique EM measurement locations (project CRS) from the inversion csv written by Majadas_invert_v2.py.
+    Default csv: inv_<label>_<site>_EM.csv in the folder of the .nc, label = text after '_o_' in the .nc name."""
+    from pathlib import Path
+    if csv_path is None:
+        nc = Path(nc_path)
+        label = nc.stem.split("_o_", 1)[-1]
+        csv_path = nc.parent / f"inv_{label}_{site}_EM.csv"
+    df = pd.read_csv(csv_path, usecols=["x", "y"])
+    xy = np.unique(np.round(df[["x", "y"]].to_numpy(), 2), axis=0)      # rows repeat once per coil/layer set
+    print(f"EM points: {len(xy)} unique locations from {csv_path}")
+    return xy
+
+
+def load_tir(tif_path, crs=PROJECT_CRS, vrange=None):
+    """Thermal (TIR) orthophoto as a 2D DataArray (y, x) in the project CRS.
+    Uses geoutils.uTIR.process_TIR_dataset when available (as in Majadas_TIR.py), else plain rioxarray.
+    vrange=(lo, hi) masks values outside the range (e.g. (40, 70) removes trees/shadows as in Majadas_TIR.py)."""
+    da = None
+    try:
+        from geoutils import uTIR
+        da = uTIR.process_TIR_dataset(str(tif_path), name="TIR", crs=crs)
+    except Exception as e:                                   # uTIR missing or failed: fall back
+        print(f"uTIR.process_TIR_dataset not used ({type(e).__name__}); reading {tif_path} with rioxarray")
+    if da is None:
+        import rioxarray as rxr
+        da = rxr.open_rasterio(tif_path, masked=True)
+    if isinstance(da, xr.Dataset):
+        da = da[list(da.data_vars)[0]]
+    if "band" in da.dims:
+        da = da.isel(band=0, drop=True)
+    if da.rio.crs is None:
+        da = da.rio.write_crs(crs)
+    elif str(da.rio.crs) != crs:
+        da = da.rio.reproject(crs)
+    da = da.where(np.isfinite(da))
+    if vrange is not None:
+        da = da.where((da > vrange[0]) & (da < vrange[1]))
+    print(f"TIR: {da.sizes['x']}x{da.sizes['y']} px, range {float(da.min()):.1f}-{float(da.max()):.1f}")
+    return da
+
+
+def check_tir_overlap(tir, ds, name="TIR"):
+    """True if the TIR raster has valid pixels over the model footprint; otherwise print both extents and return False."""
+    xmin, ymin, xmax, ymax = ds_bounds(ds, buffer_m=0.0)
+    ix = np.where((tir.x.values >= xmin) & (tir.x.values <= xmax))[0]       # works for ascending or descending y
+    iy = np.where((tir.y.values >= ymin) & (tir.y.values <= ymax))[0]
+    ok = ix.size > 0 and iy.size > 0 and bool(np.isfinite(tir.values[np.ix_(iy, ix)]).any())
+    if not ok:
+        print(f"WARNING: {name} has no valid pixels over the EC model, so no TIR is drawn.\n"
+              f"  model extent (EPSG:32629): x {xmin:.0f}-{xmax:.0f}, y {ymin:.0f}-{ymax:.0f}\n"
+              f"  TIR   extent (EPSG:32629): x {float(tir.x.min()):.0f}-{float(tir.x.max()):.0f}, "
+              f"y {float(tir.y.min()):.0f}-{float(tir.y.max()):.0f}\n"
+              f"  -> wrong raster for this site, wrong CRS in the file, or everything outside --tir-range.")
+    return ok
+
+
 def load_tif_basemap(tif_path, crs=PROJECT_CRS):
     """RGB GeoTIFF as display-ready basemap in the project CRS."""
     import rioxarray as rxr

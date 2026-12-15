@@ -10,7 +10,7 @@ Majadas_3D_EC.py
                       satellite-image plane floating above
 
 Themes
-  --theme paper (default) : white background, print size (7.2 in wide), PNG 300 dpi + vector PDF, no titles
+  --theme paper (default) : white background, print size (7.2 in wide), PNG 450 dpi (--dpi), no titles
   --theme dark            : 16:9 dark slide style
 
 The satellite plane is a marked PLACEHOLDER unless --basemap tif|pnoa|leafmap is given.
@@ -43,14 +43,24 @@ THEMES = {
                   UNIT=r"mS m$^{-1}$", FIG=(6.6, 4.05), FS=0.54, MS=0.30, ZOOM=1.0),
 }
 T = {}
+TIR_CMAP = "inferno"
+PLANE_RES = 220           # cells along x of the satellite / TIR planes
+EM_COLOR = "#d81b60"      # collected EM points on the satellite plane
 CMAP = plt.get_cmap("viridis")
+
+
+def _first_font(*names):
+    """First installed font family, so matplotlib does not warn about every missing one (findfont)."""
+    from matplotlib import font_manager
+    have = {f.name for f in font_manager.fontManager.ttflist}
+    return next((n for n in names if n in have), "DejaVu Sans")
 
 
 def set_theme(name):
     T.clear()
     T.update(THEMES[name])
     T["name"] = name
-    plt.rcParams.update({"font.family": ["Liberation Sans", "Arial", "Helvetica", "DejaVu Sans"],
+    plt.rcParams.update({"font.family": [_first_font("Liberation Sans", "Arial", "Helvetica", "DejaVu Sans")],
                          "pdf.fonttype": 42, "ps.fonttype": 42})
 
 
@@ -134,8 +144,6 @@ def _save(fig, out, dpi):
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     bb = tight_bbox(fig)
     fig.savefig(out, dpi=dpi, facecolor=T["BG"], bbox_inches=bb)
-    if T["name"] == "paper":
-        fig.savefig(str(Path(out).with_suffix(".pdf")), facecolor=T["BG"], bbox_inches=bb)   # vector copy
 
 
 # ----------------------------------------------------------------------------- satellite plane
@@ -148,11 +156,46 @@ def _sample_basemap(bm, xu, yu):
     return sel
 
 
+def tir_limits(tir, x0, y0, Lx, Ly):
+    """2-98 percentile colour limits of the TIR raster inside the model footprint."""
+    w = tir.sel(x=slice(x0, x0 + Lx) if tir.x[0] < tir.x[-1] else slice(x0 + Lx, x0),
+                y=slice(y0, y0 + Ly) if tir.y[0] < tir.y[-1] else slice(y0 + Ly, y0)).values
+    v = w[np.isfinite(w)]
+    if v.size == 0:
+        v = tir.values[np.isfinite(tir.values)]
+    return float(np.percentile(v, 2)), float(np.percentile(v, 98))
+
+
+def tir_plane(ax, z, Lx, Ly, origin, tir, label="Thermal image (TIR)", zorder=1, nq=None):
+    """Second plane (above the satellite plane) coloured by the thermal orthophoto (DataArray y, x; EPSG:32629)."""
+    x0, y0 = origin
+    nq = nq or (PLANE_RES, max(1, round(PLANE_RES * Ly / Lx)))
+    xe, ye = np.linspace(0, Lx, nq[0] + 1), np.linspace(0, Ly, nq[1] + 1)
+    xc, yc = 0.5 * (xe[:-1] + xe[1:]), 0.5 * (ye[:-1] + ye[1:])
+    XC, YC = np.meshgrid(xc, yc)
+    xu, yu = XC.ravel() + x0, YC.ravel() + y0
+    v = tir.sel(x=xr.DataArray(xu, dims="pts"), y=xr.DataArray(yu, dims="pts"), method="nearest").values.astype(float)
+    xb, yb = tir.x.values, tir.y.values
+    v[(xu < xb.min()) | (xu > xb.max()) | (yu < yb.min()) | (yu > yb.max())] = np.nan
+    vmin, vmax = tir_limits(tir, x0, y0, Lx, Ly)
+    cm = plt.get_cmap(TIR_CMAP)
+    nrm = Normalize(vmin, vmax)
+    cols = [(*cm(nrm(t))[:3], 1.0) if np.isfinite(t) else (*to_rgb(T["PANEL"]), 1.0) for t in v]
+    polys = [_quad(xe[i], xe[i + 1], ye[j], ye[j + 1], z) for j in range(nq[1]) for i in range(nq[0])]
+    pc = Poly3DCollection(polys, facecolors=cols, edgecolors="none", linewidths=0)
+    pc.set_zorder(zorder)
+    ax.add_collection3d(pc)
+    ax.plot([0, Lx, Lx, 0, 0], [0, 0, Ly, Ly, 0], [z] * 5, color=T["FRAME"], lw=0.8, zorder=zorder + 0.5)
+    ax.text(-0.06 * Lx, 0.0, z, label, color=T["TXT"], fontsize=F(12.5), fontweight="bold", ha="right",
+            va="center", zorder=30)
+    return nrm, cm
+
+
 def satellite_plane(ax, z, Lx, Ly, origin, bm=None, footprint=None, points=None, label="Satellite image",
-                    zorder=1, nq=(110, 80)):
+                    zorder=1, nq=None, em_points=None):
     """Plane at height z with the satellite image (bm: RGB DataArray, EPSG:32629) or a marked placeholder."""
     x0, y0 = origin
-    nxq, nyq = nq
+    nxq, nyq = nq or (PLANE_RES, max(1, round(PLANE_RES * Ly / Lx)))
     xe = np.linspace(0, Lx, nxq + 1)
     ye = np.linspace(0, Ly, nyq + 1)
     xc, yc = 0.5 * (xe[:-1] + xe[1:]), 0.5 * (ye[:-1] + ye[1:])
@@ -181,13 +224,26 @@ def satellite_plane(ax, z, Lx, Ly, origin, bm=None, footprint=None, points=None,
     if points is not None:
         ax.scatter(points[:, 0] - x0, points[:, 1] - y0, [z] * len(points), marker="^", s=M(80), c="white",
                    edgecolors=T["MARK_EDGE"], linewidths=0.9, depthshade=False, zorder=zorder + 0.7)
+    if em_points is not None:                      # collected EM measurement locations
+        ax.scatter(em_points[:, 0] - x0, em_points[:, 1] - y0, [z] * len(em_points), marker=".", s=M(6),
+                   c=EM_COLOR, alpha=0.75, linewidths=0, depthshade=False, zorder=zorder + 0.65)
     ax.text(-0.06 * Lx, 0.0, z, label, color=T["TXT"], fontsize=F(12.5), fontweight="bold", ha="right",
             va="center", zorder=30)
     return pc
 
 
+def _tir_colorbar(fig, tir, x0, y0, Lx, Ly, label, pos):
+    vmin, vmax = tir_limits(tir, x0, y0, Lx, Ly)
+    cax = fig.add_axes(pos, facecolor=T["BG"])
+    cb = fig.colorbar(plt.cm.ScalarMappable(norm=Normalize(vmin, vmax), cmap=TIR_CMAP), cax=cax)
+    cb.set_label(label, color=T["MUTED"], fontsize=F(9))
+    cb.ax.tick_params(colors=T["MUTED"], labelsize=F(8), length=2)
+    cb.outline.set_edgecolor(T["SPINE"])
+
+
 # ----------------------------------------------------------------------------- 1. exploded stack
-def exploded_stack(nc, site, points=None, subtitle="", flag_layers=(), bm=None, out=None, dpi=300):
+def exploded_stack(nc, site, points=None, subtitle="", flag_layers=(), bm=None, out=None, dpi=450, em_points=None,
+                   tir=None, tir_label="Surface temperature"):
     arr, xe, ye, top, bot, (x0, y0) = load(nc)
     ny, nx, nl = arr.shape
     Lx, Ly = xe[-1], ye[-1]
@@ -196,8 +252,10 @@ def exploded_stack(nc, site, points=None, subtitle="", flag_layers=(), bm=None, 
     zsat = gap
     fig = plt.figure(figsize=T["FIG"], facecolor=T["BG"])
     ax = fig.add_axes([0.10 if T["name"] == "paper" else 0.0, 0.0 if T["name"] == "paper" else 0.02, 0.75 if T["name"] == "paper" else 0.80, 0.98 if T["name"] == "paper" else 0.88], projection="3d")
-    zspan = zsat - zpos[-1] + 0.15 * gap
-    _style3d(ax, (0, Lx), (0, Ly), (zpos[-1] - 0.05 * gap, zsat + 0.1 * gap), (Lx, Ly, zspan * 0.8),
+    ztir = zsat + gap
+    ztop_ax = (ztir if tir is not None else zsat) + 0.1 * gap
+    zspan = ztop_ax - zpos[-1] + 0.05 * gap
+    _style3d(ax, (0, Lx), (0, Ly), (zpos[-1] - 0.05 * gap, ztop_ax), (Lx, Ly, zspan * 0.8),
              elev=22, azim=-62)
     ax.set_zticks([])
     ax.zaxis.line.set_visible(False)
@@ -227,9 +285,12 @@ def exploded_stack(nc, site, points=None, subtitle="", flag_layers=(), bm=None, 
                     fontweight="bold", ha="center", va="center", zorder=35,
                     bbox=dict(boxstyle="round,pad=0.4", fc=T["FLAG"], ec="none", alpha=0.92))
     satellite_plane(ax, zsat, Lx, Ly, (x0, y0), bm=bm, footprint=(xe, ye, np.isfinite(arr[:, :, 0])),
-                    points=points, zorder=1 + nl + 1)
+                    points=points, zorder=1 + nl + 1, em_points=em_points)
+    if tir is not None:
+        tir_plane(ax, ztir, Lx, Ly, (x0, y0), tir, label="Thermal image (TIR)", zorder=2 + nl + 1)
+        _tir_colorbar(fig, tir, x0, y0, Lx, Ly, tir_label, pos=[0.87, 0.80, 0.018, 0.12])
     for cx, cy in [(0, 0), (Lx, 0), (Lx, Ly), (0, Ly)]:
-        ax.plot([cx, cx], [cy, cy], [zpos[-1], zsat], color=T["FRAME"], lw=0.6, ls=":", alpha=0.8, zorder=0.5)
+        ax.plot([cx, cx], [cy, cy], [zpos[-1], ztir if tir is not None else zsat], color=T["FRAME"], lw=0.6, ls=":", alpha=0.8, zorder=0.5)
 
     _header(fig, site, "inverted EC, slice by slice", subtitle)
     c0, step, hh = (0.52, 0.215, 0.15) if T["name"] == "dark" else (0.60, 0.25, 0.12)
@@ -253,7 +314,8 @@ def exploded_stack(nc, site, points=None, subtitle="", flag_layers=(), bm=None, 
 
 # ----------------------------------------------------------------------------- 2. cutaway block
 def cutaway_block(nc, site, points=None, subtitle="", flag_layers=(), vmin=2, vmax=60, zmax=2.2,
-                  cut=((0.46, 0.50), (0.68, 0.30)), bm=None, out=None, dpi=300):
+                  cut=((0.46, 0.50), (0.68, 0.30)), bm=None, out=None, dpi=450, em_points=None,
+                  tir=None, tir_label="Surface temperature"):
     arr, xe, ye, top, bot, (x0, y0) = load(nc)
     ny, nx, nl = arr.shape
     Lx, Ly = xe[-1], ye[-1]
@@ -301,7 +363,8 @@ def cutaway_block(nc, site, points=None, subtitle="", flag_layers=(), vmin=2, vm
     fig = plt.figure(figsize=T["FIG"], facecolor=T["BG"])
     ax = fig.add_axes([0.0, 0.0 if T["name"] == "paper" else 0.02, 0.84, 0.99 if T["name"] == "paper" else 0.90], projection="3d")
     zsat = 0.34 * Lx
-    zlim = (Z(zmax) - 0.02 * Lx, zsat + 0.04 * Lx)
+    ztir = zsat + 0.30 * Lx
+    zlim = (Z(zmax) - 0.02 * Lx, (ztir if tir is not None else zsat) + 0.04 * Lx)
     _style3d(ax, (0, Lx), (0, Ly), zlim, (Lx, Ly, (abs(zlim[0]) + zlim[1]) * 0.9), elev=24, azim=-48)
     dts = [0, 0.5, 1.0, 1.4, 2.0]
     ax.set_zticks([Z(d) for d in dts]); ax.set_zticklabels([f"{d:g}" for d in dts])
@@ -313,9 +376,12 @@ def cutaway_block(nc, site, points=None, subtitle="", flag_layers=(), vmin=2, vm
         ax.scatter(points[:, 0] - x0, points[:, 1] - y0, [Z(0) + 0.01 * Lx] * len(points), marker="^", s=M(80),
                    c="white", edgecolors=T["MARK_EDGE"], linewidths=0.9, depthshade=False, zorder=40)
     satellite_plane(ax, zsat, Lx, Ly, (x0, y0), bm=bm, footprint=(xe, ye, np.isfinite(arr[:, :, 0])),
-                    points=points, zorder=50)
+                    points=points, zorder=50, em_points=em_points)
+    if tir is not None:
+        tir_plane(ax, ztir, Lx, Ly, (x0, y0), tir, label="Thermal image (TIR)", zorder=60)
+        _tir_colorbar(fig, tir, x0, y0, Lx, Ly, tir_label, pos=[0.81, 0.78, 0.02, 0.15])
     for cx, cy in [(0, 0), (Lx, 0), (Lx, Ly), (0, Ly)]:
-        ax.plot([cx, cx], [cy, cy], [Z(0), zsat], color=T["FRAME"], lw=0.6, ls=":", alpha=0.8, zorder=0.5)
+        ax.plot([cx, cx], [cy, cy], [Z(0), ztir if tir is not None else zsat], color=T["FRAME"], lw=0.6, ls=":", alpha=0.8, zorder=0.5)
     for il in flag_layers:
         ax.text(0.5 * Lx, 0.0, Z(0.5 * (ztop[il] + zbot[il])), f"layer {il + 1}: poorly constrained", color="white",
                 fontsize=F(9), ha="center", va="center", zorder=45,
@@ -355,6 +421,13 @@ def main():
     p.add_argument("--basemap", choices=["none", "tif", "leafmap", "pnoa"], default="none")
     p.add_argument("--tif", default=None)
     p.add_argument("--outdir", default="figures")
+    p.add_argument("--em-points", action="store_true", help="plot the collected EM points on the satellite plane")
+    p.add_argument("--em-csv", default=None, help="EM points csv (x,y); default: inv_<label>_<site>_EM.csv next to --nc")
+    p.add_argument("--tir", default=None, help="thermal orthophoto GeoTIFF: adds a TIR plane above the satellite plane")
+    p.add_argument("--tir-range", type=float, nargs=2, default=None, metavar=("LO", "HI"), help="mask TIR outside LO..HI (e.g. 40 70)")
+    p.add_argument("--tir-label", default="Surface temperature (\u00B0C)")
+    p.add_argument("--dpi", type=int, default=None, help="PNG resolution (default 450 paper / 200 dark)")
+    p.add_argument("--plane-res", type=int, default=220, help="cells along x of the satellite / TIR planes (higher = sharper image)")
     a = p.parse_args()
     set_theme(a.theme)
     bm = None
@@ -366,11 +439,25 @@ def main():
     if a.tdr:
         from Majadas_plot_EC_map import load_points
         pts = load_points(a.tdr)[0]
-    dpi = 300 if a.theme == "paper" else 200
+    em = None
+    if a.em_points or a.em_csv:
+        from Majadas_plot_EC_map import load_em_points
+        em = load_em_points(a.nc, a.site, a.em_csv)
+    tir = None
+    if a.tir:
+        from Majadas_plot_EC_map import load_tir, check_tir_overlap
+        tir = load_tir(a.tir, vrange=a.tir_range)
+        if not check_tir_overlap(tir, xr.open_dataset(a.nc), a.tir):
+            tir = None
+    dpi = a.dpi or (450 if a.theme == "paper" else 200)
+    global PLANE_RES
+    PLANE_RES = a.plane_res
     exploded_stack(a.nc, a.site, pts, a.subtitle, tuple(a.flag_layers), bm=bm,
-                   out=f"{a.outdir}/{a.site}_3D_slices.png", dpi=dpi)
+                   out=f"{a.outdir}/{a.site}_3D_slices.png", dpi=dpi, em_points=em,
+                   tir=tir, tir_label=a.tir_label)
     _, vex = cutaway_block(a.nc, a.site, pts, a.subtitle, tuple(a.flag_layers), a.vmin, a.vmax, bm=bm,
-                           out=f"{a.outdir}/{a.site}_3D_block.png", dpi=dpi)
+                           out=f"{a.outdir}/{a.site}_3D_block.png", dpi=dpi, em_points=em,
+                           tir=tir, tir_label=a.tir_label)
     print(f"saved to {a.outdir} (vertical exaggeration x{vex:.0f})")
 
 
