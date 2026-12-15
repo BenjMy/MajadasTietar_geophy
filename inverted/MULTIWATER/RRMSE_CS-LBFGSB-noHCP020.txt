@@ -1,0 +1,1 @@
+CS-LBFGSB-noHCP020: RRMSE mean 4.01 % median 3.78 % p95 6.12 %; coils ['HCP0.33', 'HCP0.50', 'HCP0.72', 'HCP1.03', 'HCP1.50']; depths [0.5, 1.4]; bounds [1, 100]
