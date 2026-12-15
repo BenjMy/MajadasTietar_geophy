@@ -1,2 +1,6 @@
 *.tif 
 raw/TIR/*
+
+# generated / downloaded
+__pycache__/
+raw/basemap/
